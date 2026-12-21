@@ -18,8 +18,8 @@ os.environ["NO_PROXY"] = "*"  # keep requests on this machine even with a system
 import export  # noqa: E402
 from mock_okdata import TEST_KEY, MockOkdata, error, ok  # noqa: E402
 
-PRICES = {"wechat_mp.accounts.search": "0.58", "wechat_mp.accounts.articles.list": "0.04", "wechat_mp.articles.get": "0.02",
-          "wechat_mp.articles.metrics": "0.02"}
+PRICES = {"wechat_mp.search.accounts": "0.58", "wechat_mp.list.account_articles": "0.04", "wechat_mp.get.article": "0.02",
+          "wechat_mp.metrics.article": "0.02"}
 
 
 def article(i: int) -> dict:
@@ -33,11 +33,11 @@ class ExportTest(unittest.TestCase):
         pages = {None: ok("list", items=[article(1), article(2)], next_cursor="p2", amount="0.04"),
                  "p2": ok("list", items=[article(3)], amount="0.04")}
         self.api = MockOkdata({
-            "/v1/wechat_mp/accounts/articles/list": lambda q: (200, pages[q.get("cursor")]),
-            "/v1/wechat_mp/articles/get": lambda q: (404, error("not_found")) if q["url"].endswith("a3")
+            "/v1/wechat_mp/list/account_articles": lambda q: (200, pages[q.get("cursor")]),
+            "/v1/wechat_mp/get/article": lambda q: (404, error("not_found")) if q["url"].endswith("a3")
             else (200, ok("get", item={"text": f"全文 {q['url']}"}, amount="0.02")),
-            "/v1/wechat_mp/accounts/search": lambda q: (200, ok("search", items=[{"id": "gh_x", "name": "测试号"}], amount="0.058")),
-            "/v1/wechat_mp/articles/metrics": lambda q: (200, ok("metrics", item={
+            "/v1/wechat_mp/search/accounts": lambda q: (200, ok("search", items=[{"id": "gh_x", "name": "测试号"}], amount="0.058")),
+            "/v1/wechat_mp/metrics/article": lambda q: (200, ok("metrics", item={
                 "id": q["url"][-2:], "metrics": {"views": 5000, "likes": 50, "shares": 7}, "ext": {"recommends": 12}}, amount="0.02")),
         }, prices=PRICES)
         export.API = self.api.url
@@ -77,18 +77,18 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(code, 0, log)
         rows = list(csv.DictReader((self.out / "index.csv").read_text(encoding="utf-8-sig").splitlines()))
         self.assertEqual({(r["views"], r["likes"], r["recommends"], r["shares"]) for r in rows}, {("5000", "50", "12", "7")})
-        self.assertEqual(sum(r["path"] == "/v1/wechat_mp/articles/metrics" for r in self.api.paid()), 3)
+        self.assertEqual(sum(r["path"] == "/v1/wechat_mp/metrics/article" for r in self.api.paid()), 3)
 
     def test_without_metrics_no_metrics_calls(self) -> None:
         code, log = self.run_export("--account", "gh_x", "--pages", "3", "--no-full", "--out", str(self.out))
         self.assertEqual(code, 0, log)
-        self.assertFalse(any(r["path"] == "/v1/wechat_mp/articles/metrics" for r in self.api.paid()))
+        self.assertFalse(any(r["path"] == "/v1/wechat_mp/metrics/article" for r in self.api.paid()))
 
     def test_second_run_skips_saved_articles(self) -> None:
         self.run_export("--account", "gh_x", "--out", str(self.out))
-        before = len([r for r in self.api.paid() if r["path"].endswith("/articles/get")])
+        before = len([r for r in self.api.paid() if r["path"].endswith("/get/article")])
         code, log = self.run_export("--account", "gh_x", "--out", str(self.out))
-        after = len([r for r in self.api.paid() if r["path"].endswith("/articles/get")])
+        after = len([r for r in self.api.paid() if r["path"].endswith("/get/article")])
         self.assertEqual(code, 0)
         self.assertEqual(after - before, 1)  # only the one whose full text failed last time
         self.assertIn("跳过（已存在）", log)
@@ -98,6 +98,15 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("最多花 $1.06", log)  # 0.58 search + 2 x 0.04 + 20 x 0.02
         self.assertEqual(self.api.paid(), [])
+
+    def test_prices_follow_a_renamed_endpoint(self) -> None:
+        # The catalog lists the article list under a newer id; ours is kept in previousIds.
+        self.api.prices = {k: v for k, v in PRICES.items() if k != "wechat_mp.list.account_articles"}
+        self.api.prices["wechat_mp.list.account_articles_v2"] = "0.05"
+        self.api.previous = {"wechat_mp.list.account_articles_v2": ["wechat_mp.list.account_articles"]}
+        code, log = self.run_export("--account", "gh_x", "--pages", "2", "--no-full", "--dry-run", key="")
+        self.assertEqual(code, 0)
+        self.assertIn("最多花 $0.10", log)  # 2 x 0.05, not the built-in fallback
 
     def test_budget_blocks_big_runs(self) -> None:
         code, log = self.run_export("--account", "gh_x", "--pages", "10", "--budget", "0.5", "--out", str(self.out))
@@ -135,9 +144,9 @@ class HostileDataTest(unittest.TestCase):
 
     def serve(self, items: list, get=None) -> MockOkdata:
         api = MockOkdata({
-            "/v1/wechat_mp/accounts/articles/list": lambda q: (200, ok("list", items=items, amount="0.04")),
-            "/v1/wechat_mp/articles/get": get or (lambda q: (200, ok("get", item={"text": "全文"}, amount="0.02"))),
-            "/v1/wechat_mp/articles/metrics": lambda q: (200, ok("metrics", item={"metrics": {"views": 5000}}, amount="0.02")),
+            "/v1/wechat_mp/list/account_articles": lambda q: (200, ok("list", items=items, amount="0.04")),
+            "/v1/wechat_mp/get/article": get or (lambda q: (200, ok("get", item={"text": "全文"}, amount="0.02"))),
+            "/v1/wechat_mp/metrics/article": lambda q: (200, ok("metrics", item={"metrics": {"views": 5000}}, amount="0.02")),
         }, prices=PRICES)
         export.API = api.url
         self.addCleanup(api.close)
@@ -186,7 +195,7 @@ class HostileDataTest(unittest.TestCase):
         code, log = self.run_export("--pages", "1")
         self.assertEqual(code, 1)
         self.assertIn("余额不够", log)
-        self.assertEqual(len([r for r in api.paid() if r["path"].endswith("/articles/get")]), 1)
+        self.assertEqual(len([r for r in api.paid() if r["path"].endswith("/get/article")]), 1)
 
 
 class SlugTest(unittest.TestCase):

@@ -34,10 +34,10 @@ SIGN_UP = f"https://okdata.online/zh/signup/?src={SOURCE}"
 API = os.environ.get("OKDATA_BASE_URL", "https://api.okdata.online").rstrip("/")
 # Fallback prices (USD) if the free catalog cannot be read; the live catalog wins.
 PRICES = {
-    "wechat_mp.accounts.search": Decimal("0.58"),  # charged per account returned; this is the per-call cap
-    "wechat_mp.accounts.articles.list": Decimal("0.02"),
-    "wechat_mp.articles.get": Decimal("0.02"),
-    "wechat_mp.articles.metrics": Decimal("0.02"),
+    "wechat_mp.search.accounts": Decimal("0.64"),  # charged per account returned; this is the per-call cap
+    "wechat_mp.list.account_articles": Decimal("0.022"),
+    "wechat_mp.get.article": Decimal("0.022"),
+    "wechat_mp.metrics.article": Decimal("0.035"),
 }
 ARTICLES_PER_PAGE = 10
 RETRY_STATUSES = {429, 500, 502, 503, 504}
@@ -81,7 +81,9 @@ class Okdata:
         """Current prices from the free catalog (no key, no charge); the built-in table if it cannot be read."""
         try:
             data = self._get("/v1/catalog", {}, None)["data"]
-            live = {e["id"]: Decimal(e["maxCharge"]) for e in data["endpoints"]}
+            # Match renamed endpoints too: a catalog entry keeps its old ids in previousIds.
+            live = {name: Decimal(str(e["maxCharge"])) for e in data["endpoints"]
+                    for name in [e["id"], *(e.get("previousIds") or [])]}
             self.caps = {k: live.get(k, v) for k, v in PRICES.items()}
         except (ApiError, KeyError, TypeError, ValueError, ArithmeticError):
             self.caps = dict(PRICES)
@@ -186,7 +188,7 @@ def to_markdown(post: Dict[str, Any], full_text: Optional[str]) -> str:
 def list_articles(ok: Okdata, account: str, pages: int) -> Iterator[Dict[str, Any]]:
     cursor = None
     for _ in range(pages):
-        body = ok.call("wechat_mp.accounts.articles.list", id=account, cursor=cursor, view="compact")
+        body = ok.call("wechat_mp.list.account_articles", id=account, cursor=cursor, view="compact")
         yield from body["data"]["items"]
         cursor = (body.get("page") or {}).get("next_cursor")
         if not cursor:
@@ -194,7 +196,7 @@ def list_articles(ok: Okdata, account: str, pages: int) -> Iterator[Dict[str, An
 
 
 def find_account(ok: Okdata, name: str, pick: int) -> str:
-    items = ok.call("wechat_mp.accounts.search", query=name, view="compact")["data"]["items"]
+    items = ok.call("wechat_mp.search.accounts", query=name, view="compact")["data"]["items"]
     if not items:
         raise SystemExit(f"没有找到叫「{name}」的公众号。")
     for i, acc in enumerate(items, 1):
@@ -219,13 +221,13 @@ def charge_note(err: ApiError) -> str:
 
 
 def plan_cost(prices: Dict[str, Decimal], *, search: bool, pages: int, full: bool, metrics: bool = False) -> Decimal:
-    cost = prices["wechat_mp.accounts.articles.list"] * pages
+    cost = prices["wechat_mp.list.account_articles"] * pages
     if search:
-        cost += prices["wechat_mp.accounts.search"]
+        cost += prices["wechat_mp.search.accounts"]
     if full:
-        cost += prices["wechat_mp.articles.get"] * pages * ARTICLES_PER_PAGE
+        cost += prices["wechat_mp.get.article"] * pages * ARTICLES_PER_PAGE
     if metrics:
-        cost += prices["wechat_mp.articles.metrics"] * pages * ARTICLES_PER_PAGE
+        cost += prices["wechat_mp.metrics.article"] * pages * ARTICLES_PER_PAGE
     return cost
 
 
@@ -237,7 +239,7 @@ def article_numbers(ok: "Okdata", post: Dict[str, Any], fetch: bool) -> Dict[str
     if not fetch or not post.get("url"):
         return numbers
     try:
-        item = ok.call("wechat_mp.articles.metrics", url=post["url"])["data"]["item"]
+        item = ok.call("wechat_mp.metrics.article", url=post["url"])["data"]["item"]
     except ApiError as err:
         if err.code in ("unauthorized", "insufficient_balance", "budget_reached"):
             raise
@@ -288,7 +290,7 @@ def export_rows(ok: Okdata, args: argparse.Namespace, account: str, out: Path, r
             full_text = None
             if args.full and post.get("url"):
                 try:
-                    full_text = ok.call("wechat_mp.articles.get", url=post["url"])["data"]["item"].get("text")
+                    full_text = ok.call("wechat_mp.get.article", url=post["url"])["data"]["item"].get("text")
                 except ApiError as err:
                     if err.code in ("unauthorized", "insufficient_balance", "budget_reached"):
                         raise
@@ -303,7 +305,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="把公众号历史文章导出成 Markdown 和 CSV（数据来自 okdata，按次付费）。")
     who = p.add_mutually_exclusive_group(required=True)
     who.add_argument("--account", help="公众号原始 ID（gh_ 开头）或微信号")
-    who.add_argument("--name", help="公众号名称；会先搜索一次（按返回个数计费，最多 $0.58）")
+    who.add_argument("--name", help="公众号名称；会先搜索一次（按返回个数计费，最多 $0.64）")
     p.add_argument("--pick", type=int, default=1, help="用 --name 搜到多个时，选第几个（默认 1）")
     p.add_argument("--pages", type=int, default=3, help="文章列表取几页，每页约 10 篇（默认 3）")
     p.add_argument("--full", action=argparse.BooleanOptionalAction, default=True, help="是否取全文（默认取）")

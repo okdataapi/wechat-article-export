@@ -50,12 +50,12 @@ export/gh_363b924965e9/
 
 | 操作 | 价格 |
 |---|---|
-| 文章列表，每页约 10 篇 | $0.02 / 页 |
-| 一篇文章的全文 | $0.02 / 篇 |
-| 一篇文章的阅读、点赞、在看、分享（`--metrics`） | $0.02 / 篇 |
-| 按名字搜公众号（只有用 `--name` 时） | 每个结果 $0.058，一次最多 $0.58 |
+| 文章列表，每页约 10 篇 | $0.022 / 页 |
+| 一篇文章的全文 | $0.022 / 篇 |
+| 一篇文章的阅读、点赞、在看、分享（`--metrics`） | $0.035 / 篇 |
+| 按名字搜公众号（只有用 `--name` 时） | 每个结果 $0.064，一次最多 $0.64 |
 
-例：`--pages 3` 导出约 30 篇带全文，最多 3 × 0.02 + 30 × 0.02 = **$0.66**；再加 `--metrics` 是 **$1.26**。脚本开跑前会先打印最多花多少。
+例：`--pages 3` 导出约 30 篇带全文，最多 3 × 0.022 + 30 × 0.022 = **$0.726**；再加 `--metrics` 是 **$1.776**。脚本开跑前会先打印最多花多少。
 
 ## 说明
 
@@ -117,9 +117,9 @@ Running it again is safe: articles already saved with full text are skipped and 
 
 ### What it costs
 
-The article list is $0.02 per page of about 10 articles, full text $0.02 per article, metrics $0.02 per article,
-and a search by name $0.058 per result (at most $0.58). `--pages 3` with full text, about 30 articles, is at most
-3 × 0.02 + 30 × 0.02 = **$0.66**; with `--metrics` **$1.26**. The script reads the current prices and prints the
+The article list is $0.022 per page of about 10 articles, full text $0.022 per article, metrics $0.035 per article,
+and a search by name $0.064 per result (at most $0.64). `--pages 3` with full text, about 30 articles, is at most
+3 × 0.022 + 30 × 0.022 = **$0.726**; with `--metrics` **$1.776**. The script reads the current prices and prints the
 most a run can cost before calling anything.
 
 ### Reading it in English
