@@ -38,7 +38,7 @@ class ExportTest(unittest.TestCase):
             else (200, ok("get", item={"text": f"全文 {q['url']}"}, amount="0.02")),
             "/v1/wechat_mp/search/accounts": lambda q: (200, ok("search", items=[{"id": "gh_x", "name": "测试号"}], amount="0.058")),
             "/v1/wechat_mp/metrics/article": lambda q: (200, ok("metrics", item={
-                "id": q["url"][-2:], "metrics": {"views": 5000, "likes": 50, "shares": 7}, "ext": {"recommends": 12}}, amount="0.02")),
+                "id": q["url"][-2:], "metrics": {"views": 5000, "likes": 50, "shares": 7, "comments": 3, "favorites": 9}, "ext": {"recommends": 12}}, amount="0.02")),
         }, prices=PRICES)
         export.API = self.api.url
         self.tmp = tempfile.TemporaryDirectory()
@@ -76,7 +76,8 @@ class ExportTest(unittest.TestCase):
         code, log = self.run_export("--account", "gh_x", "--pages", "3", "--no-full", "--metrics", "--out", str(self.out))
         self.assertEqual(code, 0, log)
         rows = list(csv.DictReader((self.out / "index.csv").read_text(encoding="utf-8-sig").splitlines()))
-        self.assertEqual({(r["views"], r["likes"], r["recommends"], r["shares"]) for r in rows}, {("5000", "50", "12", "7")})
+        self.assertEqual({(r["views"], r["likes"], r["recommends"], r["shares"], r["comments"], r["favorites"]) for r in rows},
+                         {("5000", "50", "12", "7", "3", "9")})
         self.assertEqual(sum(r["path"] == "/v1/wechat_mp/metrics/article" for r in self.api.paid()), 3)
 
     def test_without_metrics_no_metrics_calls(self) -> None:

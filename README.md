@@ -2,7 +2,7 @@
 
 [English](#english): export WeChat Official Account articles to Markdown and CSV from anywhere, no login.
 
-把一个微信公众号发过的文章批量存成 Markdown 文件，再附一张 CSV 索引（标题、发布时间、链接；加 `--metrics` 还有阅读、点赞、在看、分享）。
+把一个微信公众号发过的文章批量存成 Markdown 文件，再附一张 CSV 索引（标题、发布时间、链接；加 `--metrics` 还有阅读、点赞、在看、分享、评论、收藏）。
 **不用扫码登录，不用公众号后台，不用抓包或 Cookie。**一个 Python 文件，只用标准库，Python 3.9 以上就能跑。
 
 适合：做竞品公众号的内容归档、把喜欢的号整理成知识库、喂给 AI 做总结或检索。
@@ -25,7 +25,7 @@ python3 export.py --name 36氪 --pages 2                 # 搜到多个时用 --
 
 ```
 export/gh_363b924965e9/
-├── index.csv                              # 每篇一行：发布时间、标题、链接、阅读、点赞、在看、分享、文件名
+├── index.csv                              # 每篇一行：发布时间、标题、链接、阅读、点赞、在看、分享、评论、收藏、文件名
 ├── 2026-11-05-标题一.md                    # 开头是 YAML 信息（标题、链接、发布时间、公众号），下面是全文
 └── 2026-11-04-标题二.md
 ```
@@ -37,7 +37,7 @@ export/gh_363b924965e9/
 | `--account` / `--name` | 二选一。知道 gh_ ID 就用 `--account`，省掉搜索费 |
 | `--pages N` | 文章列表取几页，每页约 10 篇，默认 3 |
 | `--no-full` | 只要标题和摘要，不取全文（便宜很多） |
-| `--metrics` | 再取每篇的阅读、点赞、在看、分享，每篇多一次调用。文章列表本身一般不带这些数，不加这个参数时 CSV 里这几列是空的 |
+| `--metrics` | 再取每篇的阅读、点赞、在看、分享、评论、收藏，每篇多一次调用。文章列表本身一般不带这些数，不加这个参数时 CSV 里这几列是空的。公众号显示「10万+」的数，CSV 里记为 100001 |
 | `--budget 1` | 这次最多花多少美元，算出来超过就不跑，默认 $1 |
 | `--dry-run` | 只算钱，不调用，不需要 key |
 | `--out DIR` | 输出目录 |
@@ -52,7 +52,7 @@ export/gh_363b924965e9/
 |---|---|
 | 文章列表，每页约 10 篇 | $0.022 / 页 |
 | 一篇文章的全文 | $0.022 / 篇 |
-| 一篇文章的阅读、点赞、在看、分享（`--metrics`） | $0.035 / 篇 |
+| 一篇文章的阅读、点赞、在看、分享、评论、收藏（`--metrics`） | $0.035 / 篇 |
 | 按名字搜公众号（只有用 `--name` 时） | 每个结果 $0.064，一次最多 $0.64 |
 
 例：`--pages 3` 导出约 30 篇带全文，最多 3 × 0.022 + 30 × 0.022 = **$0.726**；再加 `--metrics` 是 **$1.776**。脚本开跑前会先打印最多花多少。
@@ -73,7 +73,7 @@ export/gh_363b924965e9/
 ## English
 
 Export a WeChat Official Account (公众号) to Markdown files plus a CSV index: every article's full text, title,
-publish time and link, and optionally its reads, likes, recommends and shares. No QR login, no admin access to the
+publish time and link, and optionally its reads, likes, recommends, shares, comments and favorites. No QR login, no admin access to the
 account, no cookies, no Chinese phone number. One Python 3.9+ file, standard library only.
 
 WeChat Official Accounts are where Chinese companies, brands, media and government bodies publish first. Those
@@ -99,7 +99,7 @@ The output is one folder per account:
 
 ```
 export/gh_363b924965e9/
-├── index.csv                     # one row per article: published, title, link, reads, likes, recommends, shares, file
+├── index.csv                     # one row per article: published, title, link, reads, likes, recommends, shares, comments, favorites, file
 ├── 2026-11-05-<title>.md         # YAML front matter (title, link, published, account), then the full text
 └── 2026-11-04-<title>.md
 ```
@@ -109,7 +109,7 @@ export/gh_363b924965e9/
 | `--account` / `--name` | One of the two. With the original ID (starts with `gh_`) or the WeChat ID no search is needed |
 | `--pages N` | Pages of the article list, about 10 articles each (default 3) |
 | `--no-full` | Titles and summaries only, no full text (much cheaper) |
-| `--metrics` | Also fetch reads, likes, recommends and shares, one more call per article |
+| `--metrics` | Also fetch reads, likes, recommends, shares, comments and favorites, one more call per article. A count WeChat shows as 10万+ (100k+) is written as 100001 |
 | `--budget USD` | Refuse to start if the run could cost more (default $1) |
 | `--dry-run` | Print the cost and stop; needs no key |
 

@@ -209,7 +209,7 @@ def find_account(ok: Okdata, name: str, pick: int) -> str:
 
 
 def write_index(out: Path, rows: List[Dict[str, Any]]) -> None:
-    fields = ["published_at", "title", "url", "views", "likes", "recommends", "shares", "file"]
+    fields = ["published_at", "title", "url", "views", "likes", "recommends", "shares", "comments", "favorites", "file"]
     with (out / "index.csv").open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
@@ -232,10 +232,11 @@ def plan_cost(prices: Dict[str, Decimal], *, search: bool, pages: int, full: boo
 
 
 def article_numbers(ok: "Okdata", post: Dict[str, Any], fetch: bool) -> Dict[str, Any]:
-    """Reads, likes, recommends (在看) and shares. The article list rarely carries them; --metrics reads each
-    article's own numbers, one call per article."""
+    """Reads, likes, recommends (在看), shares, comments and favorites (收藏). The article list rarely carries them;
+    --metrics reads each article's own numbers, one call per article. A count WeChat shows as 10万+ comes back as 100001."""
     listed = post.get("metrics") or {}
-    numbers = {"views": listed.get("views"), "likes": listed.get("likes"), "recommends": None, "shares": listed.get("shares")}
+    numbers = {"views": listed.get("views"), "likes": listed.get("likes"), "recommends": None, "shares": listed.get("shares"),
+               "comments": listed.get("comments"), "favorites": listed.get("favorites")}
     if not fetch or not post.get("url"):
         return numbers
     try:
@@ -247,7 +248,7 @@ def article_numbers(ok: "Okdata", post: Dict[str, Any], fetch: bool) -> Dict[str
         return numbers
     m = item.get("metrics") or {}
     return {"views": m.get("views"), "likes": m.get("likes"), "recommends": (item.get("ext") or {}).get("recommends"),
-            "shares": m.get("shares")}
+            "shares": m.get("shares"), "comments": m.get("comments"), "favorites": m.get("favorites")}
 
 
 def run(args: argparse.Namespace, ok: Okdata) -> int:
@@ -310,7 +311,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p.add_argument("--pages", type=int, default=3, help="文章列表取几页，每页约 10 篇（默认 3）")
     p.add_argument("--full", action=argparse.BooleanOptionalAction, default=True, help="是否取全文（默认取）")
     p.add_argument("--metrics", action="store_true",
-                   help="再取每篇的阅读、点赞、在看、分享（每篇多一次调用，$0.02；文章列表本身一般不带这些数）")
+                   help="再取每篇的阅读、点赞、在看、分享、评论、收藏（每篇多一次调用，$0.035；文章列表本身一般不带这些数）")
     p.add_argument("--out", help="输出目录（默认 export/<公众号>）")
     p.add_argument("--budget", type=Decimal, default=Decimal("1"), help="最多花多少美元，超过就不跑（默认 1）")
     p.add_argument("--dry-run", action="store_true", help="只算钱，不调用")
