@@ -171,17 +171,25 @@ def article_path(out: Path, post: Dict[str, Any]) -> Path:
     return out / f"{day}-{slug(title)}-{tag}.md"
 
 
-def to_markdown(post: Dict[str, Any], full_text: Optional[str]) -> str:
+def drop_leading_title(text: str, title: str) -> str:
+    """The full text often opens with the title, sometimes twice; the file already has it as the heading."""
+    lines = text.strip().splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip() and line.strip() != title.strip()), len(lines))
+    return "\n".join(lines[start:])
+
+
+def to_markdown(post: Dict[str, Any], full_text: Optional[str], account: Optional[str] = None) -> str:
     title = post.get("title") or "(无标题)"
     meta = {
         "title": title,
         "url": post.get("url"),
         "published_at": post.get("published_at"),
-        "account": (post.get("author") or {}).get("name"),
+        "account": (post.get("author") or {}).get("name") or account,
         "source": "WeChat Official Account via okdata",
     }
     head = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in meta.items())
-    body = full_text if full_text is not None else (post.get("text") or "") + "\n\n（只有摘要；用 --full 取全文）"
+    body = (drop_leading_title(full_text, title) if full_text is not None
+            else (post.get("text") or "") + "\n\n（只有摘要；用 --full 取全文）")
     return f"---\n{head}\n---\n\n# {title}\n\n{body.strip()}\n"
 
 
@@ -296,7 +304,7 @@ def export_rows(ok: Okdata, args: argparse.Namespace, account: str, out: Path, r
                     if err.code in ("unauthorized", "insufficient_balance", "budget_reached"):
                         raise
                     print(f"全文没取到（{err.code}，{charge_note(err)}）：{post.get('title')}", file=sys.stderr)
-            path.write_text(to_markdown(post, full_text), encoding="utf-8")
+            path.write_text(to_markdown(post, full_text, account), encoding="utf-8")
             print(f"已保存：{path.name}", file=sys.stderr)
         rows.append({"published_at": post.get("published_at"), "title": post.get("title"), "url": post.get("url"),
                      **article_numbers(ok, post, args.metrics), "file": path.name})

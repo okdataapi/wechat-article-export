@@ -72,6 +72,13 @@ class ExportTest(unittest.TestCase):
         self.assertTrue(all(r["headers"]["authorization"] == f"Bearer {TEST_KEY}" for r in paid))
         self.assertEqual(len({r["headers"]["idempotency-key"] for r in paid}), len(paid))
 
+    def test_full_text_does_not_repeat_the_title(self) -> None:
+        post = {"title": "标题", "url": "https://mp.weixin.qq.com/s/a1", "author": {"id": "gh_x", "name": None}}
+        md = export.to_markdown(post, "标题\n\n标题\n\n人民日报 2026-12-21\n\n正文", "gh_x")
+        self.assertEqual(md.count("标题"), 2)  # front matter and heading only
+        self.assertIn("# 标题\n\n人民日报 2026-12-21\n\n正文\n", md)
+        self.assertIn('account: "gh_x"', md)  # the list left the name empty
+
     def test_metrics_reads_each_articles_numbers(self) -> None:
         code, log = self.run_export("--account", "gh_x", "--pages", "3", "--no-full", "--metrics", "--out", str(self.out))
         self.assertEqual(code, 0, log)
